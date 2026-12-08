@@ -495,8 +495,14 @@ private:
             targetValBox.setEnabled (hasTarget);
             targetValBox.setRange (minV, std::max (minV + 1, maxV), 1);
             const auto tgt = z.target;
-            targetValBox.textFromValueFunction = [tgt] (double v) {
-                return formatMacroTargetValue (tgt, static_cast<int> (std::lround (v)));
+            const int zonesForFmt = track.activeZones;
+            const auto botForFmt = track.bottomMode;
+            const auto topForFmt = track.topMode;
+            targetValBox.textFromValueFunction = [tgt, zonesForFmt, botForFmt, topForFmt] (double v) {
+                const int iv = static_cast<int> (std::lround (v));
+                if (tgt == sliderseq::MacroTarget::slot)
+                    return formatMacroSlotTargetValue (iv, zonesForFmt, botForFmt, topForFmt);
+                return formatMacroTargetValue (tgt, iv);
             };
             targetValBox.valueFromTextFunction = [this, tgt, minV, maxV] (const juce::String& text) {
                 const auto up = text.trim().removeCharacters (" ").toUpperCase();
@@ -515,8 +521,12 @@ private:
                     }
                     return targetValBox.getValue();
                 }
-                if (tgt == sliderseq::MacroTarget::slot && up == "T")
-                    return static_cast<double> (maxV);
+                if (tgt == sliderseq::MacroTarget::slot) {
+                    if (up == "T" || up == "TOP" || up.startsWith ("T:"))
+                        return static_cast<double> (maxV);
+                    if (up == "BOT" || up == "0BOT" || up == "EMPTY" || up.startsWith ("0:"))
+                        return static_cast<double> (minV);
+                }
                 const auto digits = text.retainCharacters ("0123456789");
                 if (digits.isEmpty()) return targetValBox.getValue();
                 return static_cast<double> (std::clamp (digits.getIntValue(), minV, maxV));
